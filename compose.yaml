@@ -10,7 +10,7 @@ x-jwt-environment: &jwt-environment
 
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-task_api}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-task_api}
@@ -97,7 +97,7 @@ services:
   # Integration tests only: throwaway data, no published port, fixed local
   # credentials that no .env file can redirect to another database.
   db-test:
-    image: postgres:17
+    image: postgres:19
     profiles: [test]
     environment:
       POSTGRES_USER: task_test
