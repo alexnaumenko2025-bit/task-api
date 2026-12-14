@@ -12,7 +12,7 @@ export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
 .DEFAULT_GOAL := help
-.PHONY: help up dev down build token install test test-unit test-integration lint format migrate migration revert logs shell
+.PHONY: help up dev down build token install test test-unit test-integration explain audit lint format migrate migration revert logs shell
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -47,6 +47,14 @@ test-unit: ## Run unit tests, without a database
 
 test-integration: ## Run integration tests against a throwaway database
 	@$(TEST_RUN) test npm run test:integration
+
+explain: ## Record query plans of the task list on a throwaway database
+	@trap '$(TEST) down --remove-orphans >&2' EXIT; trap 'exit 130' INT TERM; \
+	$(TEST) run --rm --build test sh -c 'npm run build && npm run migration:run' >&2 && \
+	$(TEST) exec -T db-test psql -X -q -v ON_ERROR_STOP=1 -U task_test -d task_api_test < scripts/explain-list.sql
+
+audit: ## Fail on a high-severity advisory in a production dependency
+	$(DEV) run --rm --build deps npm audit --omit=dev --audit-level=high
 
 lint: ## Lint, check formatting and types
 	$(TOOLS) npm run lint

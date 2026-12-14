@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -20,7 +19,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface.js';
 import { ApiErrorResponses } from '../common/decorators/api-error-responses.decorator.js';
 import { PaginationMetaDto } from '../common/dto/pagination-meta.dto.js';
@@ -36,7 +34,6 @@ import { TasksService } from './tasks.service.js';
 @ApiTags('tasks')
 @ApiBearerAuth()
 @Controller('tasks')
-@UseGuards(JwtAuthGuard)
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 

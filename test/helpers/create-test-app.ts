@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
@@ -12,11 +12,14 @@ import type { TestContext } from './test-context.js';
 import { resetTasks } from './test-database.js';
 
 /** The production module and configuration, without a listening port. */
-export async function createTestApp(): Promise<INestApplication> {
+export async function createTestApp(
+  controllers: Type[] = [],
+): Promise<INestApplication> {
   process.env.JWT_PUBLIC_KEY_PATH = inject('testKeys').publicKeyPath;
 
   const module = await Test.createTestingModule({
     imports: [AppModule],
+    controllers,
   }).compile();
   const app = module.createNestApplication({ bufferLogs: true });
   configureApp(app);

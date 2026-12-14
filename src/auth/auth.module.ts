@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { jwtConfig } from './config/jwt.config.js';
@@ -19,8 +20,7 @@ import { jwtConfig } from './config/jwt.config.js';
       }),
     }),
   ],
-  providers: [JwtAuthGuard],
-  // Modules that use the guard need its JwtService too.
-  exports: [JwtAuthGuard, JwtModule],
+  // Global, so that a new controller is protected unless it opts out.
+  providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AuthModule {}
