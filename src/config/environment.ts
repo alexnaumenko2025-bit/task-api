@@ -5,6 +5,9 @@ export class Environment {
   @IsIn(['development', 'test', 'production'])
   NODE_ENV: string = 'development';
 
+  @IsIn(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+  LOG_LEVEL: string = 'info';
+
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -27,6 +30,7 @@ export function validateEnvironment(
     {
       NODE_ENV: source.NODE_ENV,
       PORT: source.PORT,
+      LOG_LEVEL: source.LOG_LEVEL,
       DATABASE_URL: source.DATABASE_URL,
     },
     { exposeDefaultValues: true },

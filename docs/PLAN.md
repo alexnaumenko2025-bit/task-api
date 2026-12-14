@@ -9,20 +9,22 @@ Personal tasks only. No UI, accounts, shared boards, roles, external services or
 | Method and path | Expected result |
 | --- | --- |
 | POST /api/v1/tasks | 201 with the created task |
-| GET /api/v1/tasks | 200 with {items, limit, offset, hasMore}. Optional status, limit 1–100 (20), offset a nonnegative safe integer (0). Sort by createdAt DESC, id DESC. |
+| GET /api/v1/tasks | 200 with {data, meta: {total, limit, offset, hasMore}}. Optional search (1–255, trimmed), status, sortBy createdAt, updatedAt or title (createdAt), sortOrder asc or desc (desc), limit 1–100 (20), offset a nonnegative safe integer (0). id breaks ties in the same direction. Unknown parameters are rejected. |
 | GET /api/v1/tasks/{id} | 200 with the task |
 | PATCH /api/v1/tasks/{id} | 200 with updated fields. Reject an empty change. |
-| DELETE /api/v1/tasks/{id} | 204 with no body |
+| DELETE /api/v1/tasks/{id} | 204 with no body. Hard delete; repeating it returns 404. |
 
-All API routes carry the global `api` prefix and URI version (default `1`), set in `configureApp`; controllers declare resource paths only. Swagger UI at /docs and a health endpoint at /health stay outside the versioned API. The health controller will need to be excluded from the prefix and marked version-neutral.
+All API routes carry the global `api` prefix and URI version (default `1`), set in `configureApp`; controllers declare resource paths only. Swagger UI at /docs and a health endpoint at /health stay outside the versioned API. The health controller is excluded from the prefix and version-neutral.
 
-Expose id, title, description, status, createdAt and updatedAt. Keep ownerId private. Compute hasMore by fetching limit + 1 rows and returning at most limit.
+Expose id, title, description, status, createdAt and updatedAt. Keep ownerId private. Single resources are unwrapped. total counts the owner's matches before pagination, and hasMore is offset + returned < total. search is a case-insensitive part of the title (ILIKE) with %, _ and backslash taken literally.
 
 **IDs.** One database allocates bigint identity keys. Return them as decimal strings in JSON and OpenAPI. Validate path IDs as canonical positive decimal strings from 1 through 9223372036854775807. Never convert them through Number or ParseIntPipe. Sequential IDs reveal approximate volume, which is acceptable here, and need the same ownership checks as UUIDs.
 
-**Validation.** Trim title before validating 1–255 characters. Accept description up to 2,000 characters or null. Status defaults to todo. Allow todo, in_progress and done, including reopening. PATCH preserves omitted fields, and only description may be null. Reject extra properties, wrong types, NUL characters, invalid IDs and invalid query values with 400. Skip PATCH validation only for undefined, because IsOptional and the default PartialType also skip null. Keep implicit conversion off and convert only limit and offset.
+**Validation.** Trim title before validating 1–255 characters. Accept description up to 2,000 characters or null. Status defaults to todo. Allow todo, in_progress and done, including reopening. PATCH preserves omitted fields, and only description may be null. Reject extra properties, wrong types, NUL characters, invalid IDs and invalid query values with 400. Skip PATCH validation only for undefined, because IsOptional and the default PartialType also skip null. Keep implicit conversion off and convert only limit and offset, from digit strings.
 
-**Errors.** Use standard NestJS exceptions. Add a global filter only if responses prove inconsistent or unsafe.
+**Errors.** Use standard NestJS exceptions. A global filter keeps server and parser errors to their status text and adds requestId to every error body. Unknown paths return JSON 404.
+
+**Logging.** Pino through nestjs-pino: JSON in production, pino-pretty in development, LOG_LEVEL. The server generates a request ID, returned as X-Request-ID. Access logs hold requestId, method, route pattern, status and duration; task.created, task.updated and task.deleted hold identifiers and changed field names only.
 
 ## Database rules
 
@@ -43,8 +45,8 @@ Pin RS256 and check signature, issuer, audience and a nonempty string sub. Requi
 
    **1.1. Docker-first development (35 min).** Moved up from a later milestone, so that every following milestone is built and checked in containers. Multi-stage Dockerfile, migration service, development override with reload, and Makefile.
 2. **First vertical slice (45 min).** Local key generation and token helper for two short-lived identities, JWT guard, create and read. Return 401 for invalid credentials and 404 for foreign or missing tasks.
-3. **Complete the contract (45 min).** Scoped list with hasMore, update and delete, strict DTOs and Swagger UI at /docs. Structured request logs with a request ID, method, route pattern, status and duration. Never log tokens, bodies or task contents.
-4. **Exercise the API (55 min).** HTTP tests with real signed tokens against PostgreSQL, sharing the application's configuration function. Cover CRUD, ownership, owner injection, validation boundaries, null and NUL handling, malformed IDs, pagination, and missing, expired and no-exp tokens, wrong issuer, audience and algorithm. Check persistence after an application restart. Add unit tests only for custom logic.
+3. **Complete the contract (45 min).** Scoped list with total, search, sorting and pagination, update and hard delete, strict DTOs, Swagger UI at /docs, readiness at /health and structured Pino logs. Never log tokens, bodies or task contents.
+4. **Exercise the API (55 min).** HTTP tests with real signed tokens against PostgreSQL, sharing the application's configuration function. Cover CRUD, ownership, owner injection, validation boundaries, null and NUL handling, malformed IDs, pagination, and missing, expired and no-exp tokens, wrong issuer, audience and algorithm. An empty PATCH body must return 400: TasksService enforces it, not the DTO. Check persistence after an application restart. Add unit tests only for custom logic.
 5. **Handoff and clean run (45 min).** Write README.md, update ARCHITECTURE.md to reflect the final code and AI use, then follow the README in an isolated Compose project. Verify build, lint, tests and a two-user smoke test. Inspect the diff for secrets.
 
 These estimates total about 4 h 35 min. The container work pushes the plan past the budget. If time runs short, reduce Swagger detail first. Keep ownership and authentication tests, containers and the clean run.
@@ -61,4 +63,4 @@ Built in milestone 1.1, except keys (milestone 2) and db-test (milestone 4). com
 
 ## Stretch work
 
-Only after a clean run, select one: a CI workflow running the verified commands, or a health endpoint. Document optimistic concurrency instead of building it.
+Only after a clean run: a CI workflow running the verified commands. Document optimistic concurrency instead of building it.
