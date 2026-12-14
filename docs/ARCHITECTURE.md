@@ -1,6 +1,6 @@
 # Task API architecture
 
-*Design draft. Reconcile with the code before submission.*
+*Design draft. Only the database schema and application bootstrap exist so far. Reconcile with the code before submission.*
 
 The NestJS service owns personal tasks in PostgreSQL. TypeORM migrations version the schema. One database assigns bigint IDs, exposed as strings to preserve precision in React. Each query includes the authenticated subject from one trusted issuer. A missing task and another user's task both return 404. The first release allows last-write-wins edits. If concurrent editing becomes common, a version check can reject stale updates with 409.
 
@@ -13,14 +13,22 @@ flowchart LR
     N --> P[(PostgreSQL)]
 ```
 
-Assume Laravel already manages browser sessions. React calls same-origin Laravel routes. Laravel checks the session and CSRF protection for writes, then signs a short-lived access token for the Task API using the user's stable ID as a string. The API trusts the configured public key and checks the signature, issuer, audience, expiration and subject. A local CLI simulates token issuance for reviewers.
+Assume Laravel already manages browser sessions. React calls same-origin Laravel routes. Laravel checks the session and CSRF protection, then signs a short-lived RS256 token with the user's stable ID as a string subject. The API holds only the public key and checks signature, issuer, audience, expiration and subject. A local CLI simulates token issuance.
 
-Laravel forwards status codes. React uses the OpenAPI contract to group tasks by status and display validation errors. The service owns all task writes. Laravel never reads its tables directly. A timed-out create may have committed, so Laravel should avoid automatic retries of POST requests until the API supports idempotency keys.
+**Two kinds of 401.** An expired Laravel session returns 401 to React, which asks the user to sign in. A 401 from the Task API means Laravel sent a bad token, through a wrong key, audience or clock. The user's session is still valid, so Laravel logs the fault, alerts and returns 502. It forwards 400 and 404 unchanged.
+
+**Timeouts.** Laravel sets short connect and total timeouts and returns 504 when they expire. It may retry GET once. It does not retry POST, because a timed-out create may have committed. Idempotency keys would make that safe.
+
+**Key rotation.** Tokens carry a key ID. The API first trusts both the old and new public keys, Laravel then switches signing, and the old key is removed after the longest token lifetime. The first release supports one key, so rotation needs a brief coordinated deployment.
+
+**PHP worker cost.** Each proxied call holds a PHP-FPM worker while it waits, so a slow Task API can exhaust the monolith's pool. Timeouts bound this. If proxy traffic becomes significant, React can call the API directly with a short-lived token, at the cost of CORS and token handling in the browser.
+
+The service owns all task writes, and Laravel never reads its tables. React uses the OpenAPI contract, displays validation errors and loads further pages while hasMore is true.
 
 ## Scaling
 
-Start with one stateless instance. Measure request latency, pool wait time and slow queries. Add replicas behind a load balancer when application capacity becomes a constraint. Budget database connections across all replicas. The owner and sort index supports the default list. If deep offsets become expensive, switch to a cursor over creation time and ID. For shared workspaces, separate task ownership from assignment and authorize access through workspace membership.
+Start with one stateless instance. Measure latency, pool wait time and slow queries. Add replicas behind a load balancer when application capacity becomes a constraint, and budget database connections across them. Run migrations once per release, before replicas start. The owner and sort index supports the default list. If deep offsets become expensive, switch to a cursor over creation time and ID. Shared workspaces would separate ownership from assignment and authorize through membership.
 
 ## AI use
 
-I used OpenAI Codex to compare designs and draft the plan and architecture note. [Replace this instruction with the work Claude Code actually performed, one decision you reviewed and the checks you ran.]
+I used Codex to compare database designs and review the code. Claude Code set up NestJS, generated the TypeORM migration and wrote configuration tests. Codex independently ran the build, lint and all 11 configuration tests.

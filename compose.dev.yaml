@@ -1,0 +1,56 @@
+# Development override:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+#
+# Only src/ is mounted. node_modules and dist stay inside the containers, and
+# dependencies come from the image, so there is no dependency volume to go stale.
+
+x-dev: &dev
+  image: ${DEV_IMAGE:-task-api:dev}
+  build:
+    context: .
+    target: dev
+  # Rebuild (from cache) on every start, so a changed lockfile is picked up.
+  pull_policy: build
+  volumes:
+    - ./src:/app/src
+
+# For containers that write to the host. Docker Desktop maps ownership itself;
+# on Linux the Makefile passes your UID and GID.
+x-host-user: &host-user
+  user: '${HOST_UID:-1000}:${HOST_GID:-1000}'
+
+services:
+  api:
+    <<: *dev
+    command: ['npm', 'run', 'start:dev']
+    environment:
+      NODE_ENV: development
+
+  migrate:
+    <<: [*dev, *host-user]
+    command: ['sh', '-c', 'npm run build && npm run migration:run']
+    environment:
+      HOME: /tmp
+
+  # Lint, test, format and shell. No database needed.
+  tools:
+    <<: [*dev, *host-user]
+    profiles: [tools]
+    environment:
+      HOME: /tmp
+
+  # Edits package.json and package-lock.json on the host. Uses the base stage,
+  # so it still works when npm ci would reject an out-of-sync lockfile.
+  deps:
+    <<: *host-user
+    image: ${BASE_IMAGE:-task-api:base}
+    build:
+      context: .
+      target: base
+    pull_policy: build
+    profiles: [tools]
+    working_dir: /workspace
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/workspace
