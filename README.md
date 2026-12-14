@@ -1,6 +1,6 @@
 # Task API
 
-REST API for personal tasks (NestJS, TypeORM, PostgreSQL). So far tasks can be created and read by ID; list, update and delete are not built yet.
+REST API for personal tasks (NestJS, TypeORM, PostgreSQL): create, list, search, read, update and delete.
 
 Only Docker with Compose v2 is required. Make is optional.
 
@@ -14,7 +14,7 @@ This starts PostgreSQL, creates a development key pair if there is none, applies
 
 ## Use the API
 
-Every endpoint needs a bearer token. In production Laravel would issue it; here a helper signs one for any user ID, valid for one hour. With the API running:
+Every task endpoint needs a bearer token. In production Laravel would issue it; here a helper signs one for any user ID, valid for one hour. With the API running:
 
 ```sh
 TOKEN=$(docker compose run --rm -T token alice)
@@ -29,13 +29,77 @@ curl -i http://127.0.0.1:3000/api/v1/tasks \
   -d '{"title":"Buy milk","description":"Two litres"}'
 ```
 
-The response is 201 with `id`, `title`, `description`, `status`, `createdAt` and `updatedAt`. Read it back with the `id` you got:
+The response is 201 with `id`, `title`, `description`, `status`, `createdAt` and `updatedAt`. Set `TASK_ID` to the returned `id`, replacing `42`:
 
 ```sh
-curl -i http://127.0.0.1:3000/api/v1/tasks/1 -H "Authorization: Bearer $TOKEN"
+TASK_ID=42
+```
+
+Read the task back:
+
+```sh
+curl -i "http://127.0.0.1:3000/api/v1/tasks/$TASK_ID" -H "Authorization: Bearer $TOKEN"
 ```
 
 A token for another user (`token bob`) gets 404 for this task.
+
+List your tasks, then filter, search, sort and page. All parameters are optional and combine:
+
+```sh
+curl "http://127.0.0.1:3000/api/v1/tasks" -H "Authorization: Bearer $TOKEN"
+```
+
+```sh
+curl "http://127.0.0.1:3000/api/v1/tasks?status=todo" -H "Authorization: Bearer $TOKEN"
+```
+
+```sh
+curl "http://127.0.0.1:3000/api/v1/tasks?search=milk" -H "Authorization: Bearer $TOKEN"
+```
+
+```sh
+curl "http://127.0.0.1:3000/api/v1/tasks?sortBy=title&sortOrder=asc&limit=10&offset=10" -H "Authorization: Bearer $TOKEN"
+```
+
+A list response, where `total` counts every match before paging:
+
+```json
+{
+  "data": [
+    {
+      "id": "42",
+      "title": "Buy milk",
+      "description": "Two litres",
+      "status": "todo",
+      "createdAt": "2026-01-15T10:30:00.000Z",
+      "updatedAt": "2026-01-15T10:30:00.000Z"
+    }
+  ],
+  "meta": { "total": 1, "limit": 20, "offset": 0, "hasMore": false }
+}
+```
+
+| Parameter | Rule |
+| --- | --- |
+| `search` | 1–255 characters after trimming: a case-insensitive part of the title, matched literally |
+| `status` | `todo`, `in_progress` or `done` |
+| `sortBy` | `createdAt` (default), `updatedAt` or `title` |
+| `sortOrder` | `desc` (default) or `asc`; ties are ordered by `id` in the same direction |
+| `limit` | 1–100, default 20 |
+| `offset` | 0 or more, default 0 |
+
+Change some fields (omitted ones stay; `"description": null` clears it), then delete the task, which is permanent and returns 204:
+
+```sh
+curl -i -X PATCH "http://127.0.0.1:3000/api/v1/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"done"}'
+```
+
+```sh
+curl -i -X DELETE "http://127.0.0.1:3000/api/v1/tasks/$TASK_ID" -H "Authorization: Bearer $TOKEN"
+```
 
 | Field | Rule |
 | --- | --- |
@@ -43,7 +107,19 @@ A token for another user (`token bob`) gets 404 for this task.
 | `description` | Optional, up to 2,000 characters or `null` |
 | `status` | Optional: `todo` (default), `in_progress` or `done` |
 
-Invalid input and unknown properties, including `ownerId`, return 400. A missing, invalid or expired token returns 401.
+Invalid input and unknown properties or query parameters, including `ownerId`, return 400. A missing, invalid or expired token returns 401. Every response has an `X-Request-ID` header, and error bodies repeat it as `requestId`.
+
+## Swagger, health and logs
+
+Swagger UI is at http://127.0.0.1:3000/docs (OpenAPI JSON at `/docs-json`). Press **Authorize**, paste the token without the `Bearer` prefix, then use **Try it out**.
+
+`GET http://127.0.0.1:3000/health` needs no token. It returns 200 when the database answers and 503 otherwise; Compose uses it as the API healthcheck.
+
+```sh
+docker compose logs -f api
+```
+
+Logs are JSON lines (readable text under `make dev`). Set `LOG_LEVEL` in `.env` to change verbosity. Successful health checks are not logged.
 
 The private key lives in the `task-api_jwt-private` volume, which the API does not mount. To replace the key pair, which invalidates issued tokens:
 

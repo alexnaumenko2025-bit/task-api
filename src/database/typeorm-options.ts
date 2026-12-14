@@ -9,6 +9,8 @@ export function createTypeOrmOptions(databaseUrl: string): DataSourceOptions {
     url: databaseUrl,
     entities: [Task],
     migrations: [join(import.meta.dirname, 'migrations', '*.js')],
+    // Without a limit, an unreachable server leaves requests waiting.
+    connectTimeoutMS: 5000,
     synchronize: false,
     migrationsRun: false,
     // Query and error logs include parameters, which contain task contents.

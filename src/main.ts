@@ -5,7 +5,7 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 import type { Environment } from './config/environment.js';
 
-const app = await NestFactory.create(AppModule);
+const app = await NestFactory.create(AppModule, { bufferLogs: true });
 configureApp(app);
 // Closes the database pool on SIGTERM and SIGINT.
 app.enableShutdownHooks();

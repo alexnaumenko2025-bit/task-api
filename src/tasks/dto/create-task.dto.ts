@@ -1,31 +1,31 @@
-import {
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  NotContains,
-  ValidateIf,
-} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsOptional } from 'class-validator';
+import { IsOmittable } from '../../common/decorators/is-omittable.decorator.js';
+import { IsTaskDescription } from '../decorators/is-task-description.decorator.js';
+import { IsTaskTitle } from '../decorators/is-task-title.decorator.js';
 import { TaskStatus } from '../enums/task-status.enum.js';
-import { MaxCodePoints } from '../../common/validators/max-code-points.validator.js';
-import { Trim } from '../../common/decorators/trim.decorator.js';
 
 export class CreateTaskDto {
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  @MaxCodePoints(255)
-  @NotContains('\u0000')
+  @ApiProperty({ minLength: 1, maxLength: 255, example: 'Buy milk' })
+  @IsTaskTitle()
   title!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2000,
+    example: 'Two litres',
+  })
   @IsOptional()
-  @IsString()
-  @MaxCodePoints(2000)
-  @NotContains('\u0000')
+  @IsTaskDescription()
   description?: string | null;
 
-  // IsOptional would also let null through.
-  @ValidateIf((_dto, value) => value !== undefined)
+  @ApiPropertyOptional({
+    enum: TaskStatus,
+    enumName: 'TaskStatus',
+    default: TaskStatus.Todo,
+  })
+  @IsOmittable()
   @IsEnum(TaskStatus)
   status?: TaskStatus;
 }

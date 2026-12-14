@@ -8,6 +8,7 @@ describe('validateEnvironment', () => {
     expect(validateEnvironment({ DATABASE_URL, HOME: '/root' })).toEqual({
       NODE_ENV: 'development',
       PORT: 3000,
+      LOG_LEVEL: 'info',
       DATABASE_URL,
     });
   });
@@ -24,6 +25,12 @@ describe('validateEnvironment', () => {
     expect(() =>
       validateEnvironment({ DATABASE_URL, NODE_ENV: 'staging' }),
     ).toThrow(/NODE_ENV/);
+  });
+
+  it('rejects an unknown LOG_LEVEL', () => {
+    expect(() =>
+      validateEnvironment({ DATABASE_URL, LOG_LEVEL: 'verbose' }),
+    ).toThrow(/LOG_LEVEL/);
   });
 
   it('requires DATABASE_URL', () => {

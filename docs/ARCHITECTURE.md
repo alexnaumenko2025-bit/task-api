@@ -1,8 +1,8 @@
 # Task API architecture
 
-*Design draft. Built so far: the schema, JWT verification, creating and reading a task, and a local token helper. The Laravel and React integration below is proposed, not built. Reconcile with the code before submission.*
+*Design draft. Built so far: the schema, JWT verification, task CRUD with search, sorting and pagination, OpenAPI, a health check, structured logs and a local token helper. The Laravel and React integration below is proposed, not built. Reconcile with the code before submission.*
 
-The NestJS service owns personal tasks in PostgreSQL. TypeORM migrations version the schema and are discovered automatically. The API is served under `/api/v1`. Code is grouped by feature (auth, tasks), with reusable validation in `common` and cross-cutting code in `infrastructure`. One database assigns bigint IDs, exposed as strings to preserve precision in React. Each query includes the authenticated subject from one trusted issuer. A missing task and another user's task both return 404. Server errors return only the status text and are logged without messages, queries or parameters. The first release allows last-write-wins edits. If concurrent editing becomes common, a version check can reject stale updates with 409.
+The NestJS service owns personal tasks in PostgreSQL. TypeORM migrations version the schema and are discovered automatically. The API is served under `/api/v1`. Code is grouped by feature (auth, tasks), with reusable validation in `common` and cross-cutting code in `infrastructure`. One database assigns bigint IDs, exposed as strings to preserve precision in React. Each query includes the authenticated subject from one trusted issuer. A missing task and another user's task both return 404. Updates and deletes are single statements filtered by ID and owner; deletion is permanent. Lists return the total and use offset pagination; title search is an unindexed ILIKE within one owner's rows. Server errors return only the status text and are logged without messages, queries or parameters. Pino logs carry a server-generated request ID, also returned to the client. /health checks the database with its own limits: PostgreSQL cancels the statement after 2 seconds and the client gives up after 3. Waiting for a pool connection is limited by the shared 5-second connection timeout, so a failing check can take about 8 seconds, within the 10 seconds Compose waits. Other queries have no execution timeout. The first release allows last-write-wins edits. If concurrent editing becomes common, a version check can reject stale updates with 409.
 
 ## Proposed integration
 
@@ -23,7 +23,7 @@ Assume Laravel already manages browser sessions. React calls same-origin Laravel
 
 **PHP worker cost.** Each proxied call holds a PHP-FPM worker while it waits, so a slow Task API can exhaust the monolith's pool. Timeouts bound this. If proxy traffic becomes significant, React can call the API directly with a short-lived token, at the cost of CORS and token handling in the browser.
 
-The service owns all task writes, and Laravel never reads its tables. React uses the OpenAPI contract, displays validation errors and loads further pages while hasMore is true.
+The service owns all task writes, and Laravel never reads its tables. React uses the OpenAPI contract, displays validation errors and loads further pages while meta.hasMore is true.
 
 ## Scaling
 
@@ -31,4 +31,4 @@ Start with one stateless instance. Measure latency, pool wait time and slow quer
 
 ## AI use
 
-I used Codex to compare database designs and review the code. Claude Code set up NestJS, generated the TypeORM migration, implemented authentication and the first two endpoints, and wrote the unit tests. Codex independently ran the milestone 1 build, lint and 11 configuration tests.
+I used Codex to compare database designs and review the code. Claude Code set up NestJS, generated the TypeORM migration, implemented authentication, the task endpoints, logging, OpenAPI and the health check, and wrote the unit tests. Codex independently ran the milestone 1 build, lint and 11 configuration tests.
