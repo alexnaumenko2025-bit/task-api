@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.keys/
+.claude/settings.local.json
+.DS_Store
+*.log
+.idea/
