@@ -1,0 +1,52 @@
+name: task-api
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:-task_api}:${POSTGRES_PASSWORD:-task_api}@db:5432/${POSTGRES_DB:-task_api}
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-task_api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-task_api}
+      POSTGRES_DB: ${POSTGRES_DB:-task_api}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP, not the socket: the image's temporary init server is socket-only.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: ${APP_IMAGE:-task-api:local}
+    # Built by the api service.
+    pull_policy: never
+    command: ['npm', 'run', 'migration:run']
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: ${APP_IMAGE:-task-api:local}
+    build:
+      context: .
+      target: runtime
+    init: true
+    environment:
+      <<: *app-environment
+      PORT: 3000
+    ports:
+      - '127.0.0.1:${PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

@@ -1,38 +1,61 @@
 # Task API delivery plan
 
-Target budget: four hours. Estimates are planning assumptions. Preserve the final verification window. The assignment requires persistence, validation, tests, a short README and a one-page architecture note covering scale, PHP, React and AI use. JWT, Swagger and Compose are candidate choices.
+Target budget: four hours. Estimates are planning assumptions, not measurements. The assignment requires persistence, validation, tests, a short README and a one-page architecture note covering scale, PHP, React and AI use. JWT and Swagger are our choices. Starting the whole application with Docker Compose, without a local Node.js installation, is a required deliverable of this project.
 
-## Proposed contract
+## Contract
 
 Personal tasks only. No UI, accounts, shared boards, roles, external services or PHP implementation.
 
 | Method and path | Expected result |
 | --- | --- |
 | POST /v1/tasks | 201 with the created task |
-| GET /v1/tasks | 200 with {items, limit, offset}. Optional status, limit 1–100 (20), offset >= 0 (0). Sort by createdAt DESC, id DESC. |
+| GET /v1/tasks | 200 with {items, limit, offset, hasMore}. Optional status, limit 1–100 (20), offset 0–100000 (0). Sort by createdAt DESC, id DESC. |
 | GET /v1/tasks/{id} | 200 with the task |
 | PATCH /v1/tasks/{id} | 200 with updated fields. Reject an empty change. |
 | DELETE /v1/tasks/{id} | 204 with no body |
 
-Use a PostgreSQL bigint identity primary key, ownerId as text from one trusted issuer, title as varchar(255), nullable description as text, a PostgreSQL enum for status and UTC timestamps. Index (ownerId, createdAt, id). Expose id, title, description, status, createdAt and updatedAt. Keep ownerId private.
+Expose id, title, description, status, createdAt and updatedAt. Keep ownerId private. Compute hasMore by fetching limit + 1 rows and returning at most limit.
 
-ID design proposal for review: use a single generated bigint key because one database allocates all task IDs. Return IDs as decimal strings in JSON and declare them as strings in OpenAPI. Validate path IDs as canonical positive decimal strings within the signed bigint range (1 through 9223372036854775807). Never convert them through JavaScript Number or ParseIntPipe. Test out-of-range input and precision above Number.MAX_SAFE_INTEGER. Predictable IDs require the same ownership checks as UUIDs.
+**IDs.** One database allocates bigint identity keys. Return them as decimal strings in JSON and OpenAPI. Validate path IDs as canonical positive decimal strings from 1 through 9223372036854775807. Never convert them through Number or ParseIntPipe. Sequential IDs reveal approximate volume, which is acceptable here, and need the same ownership checks as UUIDs.
 
-Trim title before validating 1–255 characters. Accept description up to 2,000 characters or null. Status defaults to todo. Allow todo, in_progress and done, including reopening. PATCH preserves omitted fields. Only description may be cleared with null. Reject extra properties, invalid task IDs, incorrect types and invalid query values with 400. Document bearer auth and errors in Swagger.
+**Validation.** Trim title before validating 1–255 characters. Accept description up to 2,000 characters or null. Status defaults to todo. Allow todo, in_progress and done, including reopening. PATCH preserves omitted fields, and only description may be null. Reject extra properties, wrong types, NUL characters, invalid IDs and invalid query values with 400. Skip PATCH validation only for undefined, because IsOptional and the default PartialType also skip null. Keep implicit conversion off and convert only limit and offset.
+
+**Errors.** Use standard NestJS exceptions. Add a global filter only if responses prove inconsistent or unsafe.
+
+## Database rules
+
+- Use timestamptz(3), a task_status enum and an index on (owner_id, created_at, id). PostgreSQL scans it backwards for the list order.
+- Keep synchronize off and TypeORM logging off, because query logs include parameters. Run migrations as an explicit step, never at application startup.
+- Put both id and ownerId in every read and mutation predicate. Never load and then save(), because its UPDATE filters by primary key only.
+- Use repository update() and delete() with plain criteria objects. They throw on null and undefined values. The update query builder does not.
+- Use RETURNING to avoid a second read. It yields raw column names including owner_id, so map rows explicitly to the response.
+
+## Authentication rules
+
+Pin RS256 and check signature, issuer, audience and a nonempty string sub. Require exp explicitly, because jsonwebtoken accepts tokens without it. The API receives only the public key. The private key stays with the local token helper.
 
 ## Milestones
 
-1. **0:00–0:35 · Boot and migrate.** Inspect available tools. Scaffold NestJS, validate configuration, configure TypeORM and PostgreSQL in Compose. Generate and review the initial SQL migration. Apply it to a clean database. Keep app startup and test bootstrap consistent.
-2. **0:35–1:20 · First vertical slice.** Verify JWTs with a fixed algorithm, trusted public key, issuer, audience, required expiry and nonempty subject. Supply a local CLI helper for two short-lived identities. Keep the private key local to the helper. Demonstrate create and read. Return 401 for invalid credentials and 404 for foreign or missing tasks.
-3. **1:20–2:10 · Complete the contract.** Implement scoped list, update and delete. Include ownerId in mutation predicates. Verify that Bob cannot modify Alice's task. Enable strict DTO validation, Swagger UI at /docs and safe error responses. Add basic request logging and shutdown handling.
-4. **2:10–3:05 · Exercise the API.** Run HTTP tests against a separate migrated database with real signed tokens. Cover CRUD, missing and invalid credentials, foreign read/list/update/delete, owner injection, whitespace, title boundaries, invalid status, null handling, malformed IDs and pagination. Check persistence after restarting the API.
-5. **3:05–3:35 · Handoff.** Write README.md with exact prerequisites, startup, migrations, token commands, Swagger URL, one example, tests and shutdown. Link the architecture note. Replace draft text with verified implementation details and actual AI usage.
-6. **3:35–4:00 · Clean run.** Follow the README in an isolated Compose project. Verify build, lint, tests and a two-user smoke test. Inspect the diff for secrets and stale docs. Record anything unverified.
+1. **Foundation (50 min).** Scaffold, strict TypeScript, validated environment, PostgreSQL in Compose, TypeORM, Task entity, initial migration, build and lint.
+
+   **1.1. Docker-first development (35 min).** Moved up from a later milestone, so that every following milestone is built and checked in containers. Multi-stage Dockerfile, migration service, development override with reload, and Makefile.
+2. **First vertical slice (45 min).** Local key generation and token helper for two short-lived identities, JWT guard, create and read. Return 401 for invalid credentials and 404 for foreign or missing tasks.
+3. **Complete the contract (45 min).** Scoped list with hasMore, update and delete, strict DTOs and Swagger UI at /docs. Structured request logs with a request ID, method, route pattern, status and duration. Never log tokens, bodies or task contents.
+4. **Exercise the API (55 min).** HTTP tests with real signed tokens against PostgreSQL, sharing the application's configuration function. Cover CRUD, ownership, owner injection, validation boundaries, null and NUL handling, malformed IDs, pagination, and missing, expired and no-exp tokens, wrong issuer, audience and algorithm. Check persistence after an application restart. Add unit tests only for custom logic.
+5. **Handoff and clean run (45 min).** Write README.md, update ARCHITECTURE.md to reflect the final code and AI use, then follow the README in an isolated Compose project. Verify build, lint, tests and a two-user smoke test. Inspect the diff for secrets.
+
+These estimates total about 4 h 35 min. The container work pushes the plan past the budget. If time runs short, reduce Swagger detail first. Keep ownership and authentication tests, containers and the clean run.
+
+## Container design
+
+Built in milestone 1.1, except keys (milestone 2) and db-test (milestone 4). compose.yaml is the default for reviewers. compose.dev.yaml adds watch mode and one-shot tooling services, mounts only src/, and keeps dependencies and build output in containers.
+
+- **db:** PostgreSQL with a health check. Done in milestone 1.
+- **keys:** a one-shot service that creates a development key pair in named volumes if none exists. The API mounts only the public key.
+- **migrate:** a one-shot service from the application image that starts once db is healthy.
+- **api:** starts after keys and migrate succeed. Multi-stage Dockerfile, production dependencies only, non-root user.
+- **db-test:** a separate database on port 5433 with temporary storage, behind a test profile. Tests apply the real migrations and refuse to truncate a database whose name does not end in _test.
 
 ## Stretch work
 
-Only after a clean run, select one improvement. Prefer a CI workflow running the verified commands. Alternatively add optimistic concurrency with a version predicate, 409 response, concurrent HTTP test and updated contract. Avoid adding infrastructure for hypothetical traffic.
-
-## First Claude Code prompt
-
-> Read CLAUDE.md and docs/PLAN.md. Inspect the workspace and available tools. Flag conflicts with the four-hour budget. Implement milestone 1 only. Show the generated migration, explain the index and report the checks you ran. Stop for review.
+Only after a clean run, select one: a CI workflow running the verified commands, or a health endpoint. Document optimistic concurrency instead of building it.

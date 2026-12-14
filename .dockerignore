@@ -1,0 +1,17 @@
+# Allow only what the image needs. Everything else, including .env, keys,
+# node_modules, dist, .git and IDE files, stays out of the build context.
+*
+!package.json
+!package-lock.json
+!src
+!nest-cli.json
+!tsconfig.json
+!tsconfig.build.json
+!vitest.config.ts
+!.oxlintrc.json
+!.prettierrc
+
+**/.env*
+**/*.pem
+**/*.key
+**/.DS_Store
