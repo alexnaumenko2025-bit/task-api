@@ -30,6 +30,13 @@ FROM base AS prod-deps
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
+# Local key generation and token signing. Never part of the runtime image.
+FROM prod-deps AS tooling
+COPY scripts ./scripts
+# New named volumes take their ownership from these directories.
+RUN mkdir -p /keys/private /keys/public && chown node:node /keys/private /keys/public
+USER node
+
 # Root owns the files, so the application user cannot modify them.
 FROM base AS runtime
 ENV NODE_ENV=production

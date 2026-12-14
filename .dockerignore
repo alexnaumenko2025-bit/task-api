@@ -4,6 +4,7 @@
 !package.json
 !package-lock.json
 !src
+!scripts
 !nest-cli.json
 !tsconfig.json
 !tsconfig.build.json

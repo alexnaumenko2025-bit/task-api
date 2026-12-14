@@ -3,6 +3,11 @@ name: task-api
 x-app-environment: &app-environment
   DATABASE_URL: postgresql://${POSTGRES_USER:-task_api}:${POSTGRES_PASSWORD:-task_api}@db:5432/${POSTGRES_DB:-task_api}
 
+# The signer and the API must agree on these.
+x-jwt-environment: &jwt-environment
+  JWT_ISSUER: ${JWT_ISSUER:-task-api-local-issuer}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-task-api}
+
 services:
   db:
     image: postgres:17
@@ -31,6 +36,33 @@ services:
       db:
         condition: service_healthy
 
+  # Creates the development key pair if there is none.
+  keys:
+    image: ${TOOLING_IMAGE:-task-api:tools}
+    build:
+      context: .
+      target: tooling
+    command: ['node', 'scripts/generate-keys.mjs']
+    network_mode: none
+    volumes:
+      - jwt-private:/keys/private
+      - jwt-public:/keys/public
+
+  # docker compose run --rm token alice
+  token:
+    image: ${TOOLING_IMAGE:-task-api:tools}
+    # Built by the keys service.
+    pull_policy: never
+    profiles: [tools]
+    entrypoint: ['node', 'scripts/sign-token.mjs']
+    environment: *jwt-environment
+    network_mode: none
+    volumes:
+      - jwt-private:/keys/private:ro
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+
   api:
     image: ${APP_IMAGE:-task-api:local}
     build:
@@ -38,8 +70,11 @@ services:
       target: runtime
     init: true
     environment:
-      <<: *app-environment
+      <<: [*app-environment, *jwt-environment]
       PORT: 3000
+      JWT_PUBLIC_KEY_PATH: /keys/public/public.pem
+    volumes:
+      - jwt-public:/keys/public:ro
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
     depends_on:
@@ -47,6 +82,10 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      keys:
+        condition: service_completed_successfully
 
 volumes:
   db-data:
+  jwt-private:
+  jwt-public:
