@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { TaskStatus } from './task-status.enum.js';
+import { TaskStatus } from '../enums/task-status.enum.js';
 
 @Entity({ name: 'tasks' })
 @Index('idx_tasks_owner_created_id', ['ownerId', 'createdAt', 'id'])

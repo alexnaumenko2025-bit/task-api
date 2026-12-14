@@ -1,8 +1,8 @@
 # Task API architecture
 
-*Design draft. Only the database schema and application bootstrap exist so far. Reconcile with the code before submission.*
+*Design draft. Built so far: the schema, JWT verification, creating and reading a task, and a local token helper. The Laravel and React integration below is proposed, not built. Reconcile with the code before submission.*
 
-The NestJS service owns personal tasks in PostgreSQL. TypeORM migrations version the schema. One database assigns bigint IDs, exposed as strings to preserve precision in React. Each query includes the authenticated subject from one trusted issuer. A missing task and another user's task both return 404. The first release allows last-write-wins edits. If concurrent editing becomes common, a version check can reject stale updates with 409.
+The NestJS service owns personal tasks in PostgreSQL. TypeORM migrations version the schema and are discovered automatically. The API is served under `/api/v1`. Code is grouped by feature (auth, tasks), with reusable validation in `common` and cross-cutting code in `infrastructure`. One database assigns bigint IDs, exposed as strings to preserve precision in React. Each query includes the authenticated subject from one trusted issuer. A missing task and another user's task both return 404. Server errors return only the status text and are logged without messages, queries or parameters. The first release allows last-write-wins edits. If concurrent editing becomes common, a version check can reject stale updates with 409.
 
 ## Proposed integration
 
@@ -13,7 +13,7 @@ flowchart LR
     N --> P[(PostgreSQL)]
 ```
 
-Assume Laravel already manages browser sessions. React calls same-origin Laravel routes. Laravel checks the session and CSRF protection, then signs a short-lived RS256 token with the user's stable ID as a string subject. The API holds only the public key and checks signature, issuer, audience, expiration and subject. A local CLI simulates token issuance.
+Assume Laravel already manages browser sessions. React calls same-origin Laravel routes. Laravel checks the session and CSRF protection, then signs a short-lived RS256 token with the user's stable ID as a string subject. The API holds only the public key and checks signature, issuer, audience, expiration and subject. A local CLI simulates token issuance with a generated development key; the API mounts only the public half.
 
 **Two kinds of 401.** An expired Laravel session returns 401 to React, which asks the user to sign in. A 401 from the Task API means Laravel sent a bad token, through a wrong key, audience or clock. The user's session is still valid, so Laravel logs the fault, alerts and returns 502. It forwards 400 and 404 unchanged.
 
@@ -31,4 +31,4 @@ Start with one stateless instance. Measure latency, pool wait time and slow quer
 
 ## AI use
 
-I used Codex to compare database designs and review the code. Claude Code set up NestJS, generated the TypeORM migration and wrote configuration tests. Codex independently ran the build, lint and all 11 configuration tests.
+I used Codex to compare database designs and review the code. Claude Code set up NestJS, generated the TypeORM migration, implemented authentication and the first two endpoints, and wrote the unit tests. Codex independently ran the milestone 1 build, lint and 11 configuration tests.

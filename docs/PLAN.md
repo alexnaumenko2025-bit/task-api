@@ -8,11 +8,13 @@ Personal tasks only. No UI, accounts, shared boards, roles, external services or
 
 | Method and path | Expected result |
 | --- | --- |
-| POST /v1/tasks | 201 with the created task |
-| GET /v1/tasks | 200 with {items, limit, offset, hasMore}. Optional status, limit 1–100 (20), offset 0–100000 (0). Sort by createdAt DESC, id DESC. |
-| GET /v1/tasks/{id} | 200 with the task |
-| PATCH /v1/tasks/{id} | 200 with updated fields. Reject an empty change. |
-| DELETE /v1/tasks/{id} | 204 with no body |
+| POST /api/v1/tasks | 201 with the created task |
+| GET /api/v1/tasks | 200 with {items, limit, offset, hasMore}. Optional status, limit 1–100 (20), offset a nonnegative safe integer (0). Sort by createdAt DESC, id DESC. |
+| GET /api/v1/tasks/{id} | 200 with the task |
+| PATCH /api/v1/tasks/{id} | 200 with updated fields. Reject an empty change. |
+| DELETE /api/v1/tasks/{id} | 204 with no body |
+
+All API routes carry the global `api` prefix and URI version (default `1`), set in `configureApp`; controllers declare resource paths only. Swagger UI at /docs and a health endpoint at /health stay outside the versioned API. The health controller will need to be excluded from the prefix and marked version-neutral.
 
 Expose id, title, description, status, createdAt and updatedAt. Keep ownerId private. Compute hasMore by fetching limit + 1 rows and returning at most limit.
 
@@ -25,6 +27,7 @@ Expose id, title, description, status, createdAt and updatedAt. Keep ownerId pri
 ## Database rules
 
 - Use timestamptz(3), a task_status enum and an index on (owner_id, created_at, id). PostgreSQL scans it backwards for the list order.
+- The application and the CLI discover compiled migrations in `database/migrations`; there is no list to maintain.
 - Keep synchronize off and TypeORM logging off, because query logs include parameters. Run migrations as an explicit step, never at application startup.
 - Put both id and ownerId in every read and mutation predicate. Never load and then save(), because its UPDATE filters by primary key only.
 - Use repository update() and delete() with plain criteria objects. They throw on null and undefined values. The update query builder does not.
@@ -48,7 +51,7 @@ These estimates total about 4 h 35 min. The container work pushes the plan past 
 
 ## Container design
 
-Built in milestone 1.1, except keys (milestone 2) and db-test (milestone 4). compose.yaml is the default for reviewers. compose.dev.yaml adds watch mode and one-shot tooling services, mounts only src/, and keeps dependencies and build output in containers.
+Built in milestone 1.1, except keys (milestone 2) and db-test (milestone 4). compose.yaml is the default for reviewers. compose.dev.yaml adds watch mode and one-shot tooling services, mounts only source directories (src/, and scripts/ for tools), and keeps dependencies and build output in containers.
 
 - **db:** PostgreSQL with a health check. Done in milestone 1.
 - **keys:** a one-shot service that creates a development key pair in named volumes if none exists. The API mounts only the public key.

@@ -26,3 +26,11 @@ Read docs/PLAN.md first. Keep all repository content in English. Inspect the rep
 
 - Give each entity, enum, service, controller, module, DTO, guard, pipe, decorator, validator, interface and type alias its own file. This applies to local declarations too. Keep each file in its feature directory and use descriptive kebab-case names such as `task.entity.ts`, `task-status.enum.ts` and `task-id.validator.ts`.
 - The only exception is a file containing multiple interfaces and/or type aliases for the same entity or closely related logic. Keep such files dedicated to types. Never put an enum inside an entity file.
+
+## API and structure
+
+- Set the global `api` prefix and URI versioning (default `1`) in `configureApp`. Controllers declare resource paths only, such as `@Controller('tasks')`; never write `api` or a version into them. Swagger (/docs) and health (/health) stay outside the versioned API.
+- Organize by feature module (`auth/`, `tasks/`) with subdirectories such as `dto/`, `entities/`, `enums/`, `guards/`, `validators/` and `pipes/`. Create a directory only when it holds a file. No barrel files.
+- Put reusable validators and decorators under `common/`, and cross-cutting technical infrastructure (filters, logging, interceptors) under `infrastructure/`. Feature-specific code stays in its feature.
+- Migrations in `src/database/migrations` are discovered automatically from the compiled output. Do not register or import them manually.
+- Keep unit tests next to the code they cover, as `*.spec.ts`. Verify changes with `make build`, `make lint` and `make test`, inside containers.
