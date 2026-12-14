@@ -68,7 +68,7 @@ With Make installed, `make test` runs both suites. Use `make test-unit` for unit
 
 For parallel runs, use Make. Each invocation gets its own Compose project and cleans it up on exit. Direct Compose runs in the same project share a test database. After a direct Compose run, `docker compose --profile test rm -sf db-test` stops and removes only the test database container.
 
-GitHub Actions runs the build, lint and both suites on pushes to `main` and pull requests targeting it. The last check starts the packaged API and verifies readiness and the OpenAPI paths.
+GitHub Actions audits production dependencies and runs the build, lint and both suites on pushes to `main` and pull requests targeting it. The last check starts the packaged API and verifies readiness and the OpenAPI paths.
 
 | Task | Command |
 | --- | --- |
@@ -77,6 +77,7 @@ GitHub Actions runs the build, lint and both suites on pushes to `main` and pull
 | Generate a migration for review | `make migration NAME=AddPriority` |
 | Apply migrations | `make migrate` |
 | Measure the list queries | `make explain` |
+| Audit production dependencies | `make audit` |
 | Check request IDs in logs | `docker compose logs -f api` |
 | Stop the app and preserve data and keys | `docker compose down` |
 
