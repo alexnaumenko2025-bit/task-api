@@ -20,3 +20,18 @@ The revised estimate totals 4 h 35 min. Personal tasks are the boundary of the e
 - **Isolation.** Check reads, writes, deletes and filtered counts with two users. Confirm the original row survives rejected writes.
 - **Pagination.** Verify literal title search, deterministic ordering for ties, empty results and offsets past the final page.
 - **Operations.** Verify readiness after a database restart. Correlate logs by request ID and check that tokens and task contents stay out of logs.
+
+## Hardening
+
+Follow-up work after the first delivery.
+
+| Area | Acceptance check |
+| --- | --- |
+| Safety by default | Routes require a token unless marked public. A blocked statement is cancelled and the next request succeeds. |
+| Concurrency | Overlapping updates and deletes of one task have tested, documented outcomes. |
+| Shutdown | A request in flight when SIGTERM arrives still completes. |
+| Performance | `make explain` records list query plans at several task counts per owner. Indexes change only if the measurements justify it. |
+| Decisions | Pagination, concurrent edits, retried creates and time limits are recorded with their costs. |
+| Delivery | CI pins actions by commit SHA and audits production dependencies. Dependabot proposes updates. |
+
+Deployment tooling, alerting, tracing and signing key rotation stay outside this work.

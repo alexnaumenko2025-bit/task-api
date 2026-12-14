@@ -4,7 +4,7 @@
 
 A NestJS REST service for personal tasks. Each user can create, search, update and permanently delete their own tasks. PostgreSQL stores the data and TypeORM manages schema migrations.
 
-[Architecture and AI use](docs/ARCHITECTURE.md) · [One-page PDF](docs/ARCHITECTURE.pdf) · [Delivery plan](docs/PLAN.md)
+[Architecture and AI use](docs/ARCHITECTURE.md) · [One-page PDF](docs/ARCHITECTURE.pdf) · [Decisions](docs/DECISIONS.md) · [Performance](docs/PERFORMANCE.md) · [Delivery plan](docs/PLAN.md)
 
 ## Run locally
 
@@ -76,6 +76,7 @@ GitHub Actions runs the build, lint and both suites on pushes to `main` and pull
 | Check formatting, types and lint | `make lint` |
 | Generate a migration for review | `make migration NAME=AddPriority` |
 | Apply migrations | `make migrate` |
+| Measure the list queries | `make explain` |
 | Check request IDs in logs | `docker compose logs -f api` |
 | Stop the app and preserve data and keys | `docker compose down` |
 
