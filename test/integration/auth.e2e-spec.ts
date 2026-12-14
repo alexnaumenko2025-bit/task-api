@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import request from 'supertest';
 import { describe, expect, inject, it } from 'vitest';
 import { createTask } from '../factories/task.factory.js';
-import { useTestApp } from '../helpers/create-test-app.js';
+import { createTestApp, useTestApp } from '../helpers/create-test-app.js';
 import { statusError, TASKS } from '../helpers/expectations.js';
 import {
   ALICE,
@@ -11,6 +12,7 @@ import {
   forgeToken,
   signToken,
 } from '../helpers/test-token.js';
+import { UnannotatedController } from '../helpers/unannotated.controller.js';
 
 const { privateKey: foreignKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -108,6 +110,21 @@ describe('authentication', () => {
       `bearer ${signToken()}`,
     ]) {
       await app.http.get(TASKS).set('Authorization', authorization).expect(200);
+    }
+  });
+
+  it('protects a controller that declares nothing about authentication', async () => {
+    const extended = await createTestApp([UnannotatedController]);
+
+    try {
+      const http = request(extended.getHttpServer());
+      await http.get('/api/v1/unannotated').expect(401);
+      await http
+        .get('/api/v1/unannotated')
+        .set('Authorization', bearer(ALICE))
+        .expect(200, { reached: true });
+    } finally {
+      await extended.close();
     }
   });
 });
