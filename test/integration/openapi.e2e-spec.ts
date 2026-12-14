@@ -84,6 +84,68 @@ describe('OpenAPI', () => {
     });
   });
 
+  // Exact matches, so that no constraint, example or nullability slips in or out.
+  it('documents the POST body as closed, with a required title', () => {
+    expect(document.paths['/api/v1/tasks']?.post?.requestBody).toMatchObject({
+      content: { 'application/json': { schema: schema('CreateTaskDto') } },
+    });
+    expect(document.components?.schemas?.CreateTaskDto).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: ['title'],
+      properties: {
+        title: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+          example: 'Buy milk',
+        },
+        description: {
+          type: 'string',
+          nullable: true,
+          maxLength: 2000,
+          example: 'Two litres',
+        },
+        status: {
+          default: 'todo',
+          allOf: [schema('TaskStatus')],
+        },
+      },
+    });
+  });
+
+  it('documents the PATCH body as closed and not empty', () => {
+    expect(
+      document.paths['/api/v1/tasks/{id}']?.patch?.requestBody,
+    ).toMatchObject({
+      content: { 'application/json': { schema: schema('UpdateTaskDto') } },
+    });
+    expect(document.components?.schemas?.UpdateTaskDto).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      minProperties: 1,
+      properties: {
+        title: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+          example: 'Buy bread',
+        },
+        description: {
+          type: 'string',
+          nullable: true,
+          maxLength: 2000,
+          example: null,
+          description: 'null clears the description',
+        },
+        status: {
+          example: 'done',
+          allOf: [schema('TaskStatus')],
+        },
+      },
+    });
+  });
+
   it('documents 204 for DELETE', () => {
     expect(
       document.paths['/api/v1/tasks/{id}']?.delete?.responses,

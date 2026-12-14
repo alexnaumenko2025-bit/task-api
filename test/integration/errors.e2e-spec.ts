@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { TasksService } from '../../src/tasks/tasks.service.js';
 import { useTestApp } from '../helpers/create-test-app.js';
 import { statusError, TASKS } from '../helpers/expectations.js';
 import { ALICE, bearer } from '../helpers/test-token.js';
@@ -63,6 +64,30 @@ describe('errors and request IDs', () => {
     const response = await authorized('get', path).expect(400);
 
     expect(response.text).not.toContain(SECRET);
+  });
+
+  it('answers an unexpected exception with a bare 500', async () => {
+    const failure = new Error(
+      `${SECRET}: SELECT * FROM tasks failed at db.internal:5432`,
+    );
+    const findOne = vi
+      .spyOn(TasksService.prototype, 'findOne')
+      .mockRejectedValue(failure);
+
+    try {
+      const response = await authorized('get', `${TASKS}/1`);
+
+      expect(findOne).toHaveBeenCalledOnce();
+      expect(response.status).toBe(500);
+      expect(response.headers['x-request-id']).toMatch(UUID);
+      // The exact body, so no message, stack trace or SQL can come with it.
+      expect(response.body).toEqual(
+        statusError(response, 500, 'Internal Server Error'),
+      );
+      expect(response.text).not.toContain(SECRET);
+    } finally {
+      findOne.mockRestore();
+    }
   });
 
   it('generates a new request ID for every request', async () => {

@@ -16,6 +16,19 @@ docker compose up --build
 
 Compose starts PostgreSQL, applies migrations and creates local signing keys on first use. When [readiness](http://127.0.0.1:3000/health) returns `{"status":"ok"}`, open [Swagger UI](http://127.0.0.1:3000/docs) or the [OpenAPI document](http://127.0.0.1:3000/docs-json).
 
+## API overview
+
+| Method | Path | Description | Auth |
+| --- | --- | --- | --- |
+| POST | `/api/v1/tasks` | Create a task | Bearer JWT |
+| GET | `/api/v1/tasks` | List, filter and search your tasks | Bearer JWT |
+| GET | `/api/v1/tasks/{id}` | Get one task | Bearer JWT |
+| PATCH | `/api/v1/tasks/{id}` | Change some fields of a task | Bearer JWT |
+| DELETE | `/api/v1/tasks/{id}` | Delete a task permanently | Bearer JWT |
+| GET | `/health` | Check readiness | None |
+| GET | `/docs` | Browse Swagger UI | None |
+| GET | `/docs-json` | Get the OpenAPI document | None |
+
 ## Try two users
 
 In a second terminal in the same directory, issue a one-hour token for Alice. This local helper can impersonate any test user. Keep it out of production.
