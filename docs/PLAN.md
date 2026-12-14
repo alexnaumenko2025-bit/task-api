@@ -46,20 +46,21 @@ Pin RS256 and check signature, issuer, audience and a nonempty string sub. Requi
    **1.1. Docker-first development (35 min).** Moved up from a later milestone, so that every following milestone is built and checked in containers. Multi-stage Dockerfile, migration service, development override with reload, and Makefile.
 2. **First vertical slice (45 min).** Local key generation and token helper for two short-lived identities, JWT guard, create and read. Return 401 for invalid credentials and 404 for foreign or missing tasks.
 3. **Complete the contract (45 min).** Scoped list with total, search, sorting and pagination, update and hard delete, strict DTOs, Swagger UI at /docs, readiness at /health and structured Pino logs. Never log tokens, bodies or task contents.
-4. **Exercise the API (55 min).** HTTP tests with real signed tokens against PostgreSQL, sharing the application's configuration function. Cover CRUD, ownership, owner injection, validation boundaries, null and NUL handling, malformed IDs, pagination, and missing, expired and no-exp tokens, wrong issuer, audience and algorithm. An empty PATCH body must return 400: TasksService enforces it, not the DTO. Check persistence after an application restart. Add unit tests only for custom logic.
+4. **Exercise the API (55 min). Done.** HTTP tests with real signed tokens against PostgreSQL, sharing the application's configuration function. Cover CRUD, ownership, owner injection, validation boundaries, null and NUL handling, malformed IDs, pagination, and missing, expired and no-exp tokens, wrong issuer, audience and algorithm. An empty PATCH body must return 400: TasksService enforces it, not the DTO. Check persistence after an application restart. Add unit tests only for custom logic. The tests live in `test/integration`; persistence across a restart is checked by starting a second application instance, not by restarting containers.
 5. **Handoff and clean run (45 min).** Write README.md, update ARCHITECTURE.md to reflect the final code and AI use, then follow the README in an isolated Compose project. Verify build, lint, tests and a two-user smoke test. Inspect the diff for secrets.
 
 These estimates total about 4 h 35 min. The container work pushes the plan past the budget. If time runs short, reduce Swagger detail first. Keep ownership and authentication tests, containers and the clean run.
 
 ## Container design
 
-Built in milestone 1.1, except keys (milestone 2) and db-test (milestone 4). compose.yaml is the default for reviewers. compose.dev.yaml adds watch mode and one-shot tooling services, mounts only source directories (src/, and scripts/ for tools), and keeps dependencies and build output in containers.
+Built in milestone 1.1, except keys (milestone 2) and db-test and test (milestone 4). compose.yaml is the default for reviewers. compose.dev.yaml adds watch mode and one-shot tooling services, mounts only source directories (src/, and scripts/ for tools), and keeps dependencies and build output in containers.
 
 - **db:** PostgreSQL with a health check. Done in milestone 1.
 - **keys:** a one-shot service that creates a development key pair in named volumes if none exists. The API mounts only the public key.
 - **migrate:** a one-shot service from the application image that starts once db is healthy.
 - **api:** starts after keys and migrate succeed. Multi-stage Dockerfile, production dependencies only, non-root user.
-- **db-test:** a separate database on port 5433 with temporary storage, behind a test profile. Tests apply the real migrations and refuse to truncate a database whose name does not end in _test.
+- **db-test:** a separate database with temporary storage and no published port, on an internal network behind a test profile.
+- **test:** runs unit and integration tests once db-test is healthy. Tests apply the real migrations and truncate only after confirming the host, database (task_api_test) and user (task_test).
 
 ## Stretch work
 

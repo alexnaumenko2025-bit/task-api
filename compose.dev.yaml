@@ -33,7 +33,7 @@ services:
     environment:
       HOME: /tmp
 
-  # Lint, test, format and shell. No database needed.
+  # Lint, format and shell. No database needed.
   tools:
     <<: [*dev, *host-user]
     profiles: [tools]
@@ -42,6 +42,7 @@ services:
     volumes:
       - ./src:/app/src
       - ./scripts:/app/scripts
+      - ./test:/app/test
 
   # Edits package.json and package-lock.json on the host. Uses the base stage,
   # so it still works when npm ci would reject an out-of-sync lockfile.
