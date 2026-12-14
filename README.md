@@ -129,9 +129,39 @@ docker volume rm task-api_jwt-private task-api_jwt-public
 docker compose up --build
 ```
 
+## Testing
+
+```sh
+make test              # unit and integration tests
+make test-unit         # unit tests only, no database
+make test-integration  # integration tests only
+```
+
+Without Make:
+
+```sh
+docker compose run --rm --build test
+```
+
+```sh
+docker compose run --rm --build --no-deps test npm run test:unit
+```
+
+```sh
+docker compose run --rm --build test npm run test:integration
+```
+
+The Make targets remove their test containers afterwards, on success and failure. A direct run leaves the test database running; remove it with:
+
+```sh
+docker compose rm --stop --force db-test
+```
+
+Integration tests send HTTP requests to the real application (`test/`), backed by a throwaway PostgreSQL 17 (`db-test`): its own database and credentials, in-memory storage, no published port and no access to development data or keys. The application is built and the real migrations are applied once per run. The task table is emptied before each test, only after the settings and the server both confirm that this is `task_api_test`. Each run signs RS256 tokens with a fresh key pair and verifies them through the normal guard.
+
 ## Develop
 
-`make dev` reloads on changes in `src/`; rebuild (restart) after changing `scripts/`. After changing anything else, including dependencies, restart it. `make help` lists all targets.
+`make dev` reloads on changes in `src/`; rebuild (restart) after changing `scripts/`. After changing anything else, including dependencies, restart it. `make help` lists all targets. Test commands are under [Testing](#testing).
 
 Without Make, start with `alias dc='docker compose -f compose.yaml -f compose.dev.yaml'`:
 
@@ -139,7 +169,6 @@ Without Make, start with `alias dc='docker compose -f compose.yaml -f compose.de
 | --- | --- |
 | `make dev` | `dc up --build` |
 | `make token USER=alice` | `docker compose run --rm token alice` |
-| `make test` | `dc run --rm --build tools npm test` |
 | `make lint` | `dc run --rm --build tools npm run lint` |
 | `make format` | `dc run --rm --build tools npm run format` |
 | `make install PKG=name` | `dc run --rm --build deps npm install --package-lock-only name`, then `dc build api` |

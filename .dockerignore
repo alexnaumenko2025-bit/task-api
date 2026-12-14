@@ -5,10 +5,12 @@
 !package-lock.json
 !src
 !scripts
+!test
 !nest-cli.json
 !tsconfig.json
 !tsconfig.build.json
 !vitest.config.ts
+!vitest.integration.config.ts
 !.oxlintrc.json
 !.prettierrc
 

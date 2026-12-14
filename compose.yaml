@@ -94,6 +94,48 @@ services:
       keys:
         condition: service_completed_successfully
 
+  # Integration tests only: throwaway data, no published port, fixed local
+  # credentials that no .env file can redirect to another database.
+  db-test:
+    image: postgres:17
+    profiles: [test]
+    environment:
+      POSTGRES_USER: task_test
+      POSTGRES_PASSWORD: task_test
+      POSTGRES_DB: task_api_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [test]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U task_test -d task_api_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # docker compose run --rm --build test
+  test:
+    image: ${TEST_IMAGE:-task-api:test}
+    build:
+      context: .
+      target: dev
+    profiles: [test]
+    command: ['npm', 'test']
+    init: true
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://task_test:task_test@db-test:5432/task_api_test
+      JWT_ISSUER: task-api-test-issuer
+      JWT_AUDIENCE: task-api-test
+      LOG_LEVEL: silent
+    networks: [test]
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+networks:
+  test:
+    internal: true
+
 volumes:
   db-data:
   jwt-private:
